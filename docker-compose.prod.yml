@@ -1,0 +1,205 @@
+# Canli ortam ayarlari: diger docker-compose dosyalarinin uzerine biner.
+# Sifreler burada degil, sunucudaki .env.prod dosyasindadir.
+
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 768m
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: "-javaagent:opentelemetry-javaagent.jar -Xmx320m -XX:+UseSerialGC"
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: https://auth.emirhanari.com/realms/Yas
+
+x-db-env: &db-env
+  <<: *java-env
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+services:
+  # --- Giris kapisi: yalniz tunel adresinde ---
+  nginx:
+    ports: !override
+      - "10.10.0.2:80:80"
+    volumes:
+      - ./prod/nginx/templates:/etc/nginx/templates
+
+  # --- Kimlik (Keycloak) ---
+  identity:
+    command: start --import-realm
+    restart: unless-stopped
+    mem_limit: 1g
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_HOSTNAME: https://auth.emirhanari.com
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?}
+      STOREFRONT_BFF_SECRET: ${STOREFRONT_BFF_SECRET:?}
+      BACKOFFICE_BFF_SECRET: ${BACKOFFICE_BFF_SECRET:?}
+      CUSTOMER_MANAGEMENT_SECRET: ${CUSTOMER_MANAGEMENT_SECRET:?}
+      YAS_ADMIN_PASSWORD: ${YAS_ADMIN_PASSWORD:?}
+    volumes:
+      - ./prod/identity/realm-export.json:/opt/keycloak/data/import/realm-export.json
+
+  # --- Magaza ve yonetim paneli ---
+  storefront:
+    <<: *java
+    environment:
+      <<: *java-env
+      SPRING_APPLICATION_JSON: >-
+        {"server.forward-headers-strategy":"framework",
+        "spring.security.oauth2.client.provider.keycloak.issuer-uri":"https://auth.emirhanari.com/realms/Yas",
+        "spring.security.oauth2.client.registration.keycloak.client-secret":"${STOREFRONT_BFF_SECRET:?}"}
+  backoffice:
+    <<: *java
+    environment:
+      <<: *java-env
+      SPRING_APPLICATION_JSON: >-
+        {"server.forward-headers-strategy":"framework",
+        "spring.security.oauth2.client.provider.keycloak.issuer-uri":"https://auth.emirhanari.com/realms/Yas",
+        "spring.security.oauth2.client.registration.api-client.client-secret":"${BACKOFFICE_BFF_SECRET:?}"}
+  storefront-nextjs:
+    restart: unless-stopped
+    mem_limit: 384m
+  backoffice-nextjs:
+    restart: unless-stopped
+    mem_limit: 384m
+
+  # --- Is servisleri ---
+  media:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/media
+  product:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_SERVICES_RATING: http://rating/rating
+  customer:
+    <<: *java
+    environment:
+      <<: *db-env
+      KEYCLOAK_CREDENTIALS_SECRET: ${CUSTOMER_MANAGEMENT_SECRET:?}
+  cart:
+    <<: *java
+    environment:
+      <<: *db-env
+  rating:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/rating
+  order:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/order
+      YAS_SERVICES_PROMOTION: http://promotion/promotion
+  payment:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/payment
+  location:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/location
+  inventory:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/inventory
+  promotion:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/promotion
+  tax:
+    <<: *java
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/tax
+  search:
+    <<: *java
+    environment:
+      <<: *java-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/search
+  # Ornek urunleri yukler; yalniz gerektiginde elle acilir.
+  sampledata:
+    <<: *java
+    profiles: [setup]
+    environment:
+      <<: *db-env
+      YAS_PUBLIC_URL: https://api.emirhanari.com/sampledata
+
+  # --- Veri katmani: disariya port yok ---
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U admin -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  redis:
+    ports: !reset []
+  elasticsearch:
+    ports: !reset []
+    restart: unless-stopped
+    mem_limit: 1200m
+  zookeeper:
+    ports: !reset []
+    mem_limit: 512m
+  kafka:
+    ports: !reset []
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+  kafka-connect:
+    ports: !override
+      - "127.0.0.1:8083:8083"
+    mem_limit: 1g
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+
+  # --- Izleme: Grafana yalniz sunucunun icinden ---
+  grafana:
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+  collector:
+    ports: !reset []
+  prometheus:
+    ports: !reset []
+    restart: unless-stopped
+  loki:
+    ports: !reset []
+    restart: unless-stopped
+  tempo:
+    ports: !reset []
+    restart: unless-stopped
+
+  # --- Gelistirici araclari: canlida kapali ---
+  pgadmin:
+    profiles: [dev]
+  kafka-ui:
+    profiles: [dev]
+    ports: !reset []
+  swagger-ui:
+    profiles: [dev]
+
+networks:
+  yas-network: !override
+    name: yas-network
+    driver: bridge
