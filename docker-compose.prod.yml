@@ -101,6 +101,10 @@ services:
       YAS_PUBLIC_URL: https://api.emirhanari.com/rating
   order:
     <<: *java
+    # Kendi imajimiz: ProductCheckoutListVm duzeltmesi (upstream'de checkout 500 veriyordu).
+    # Derleme: ./prod/build-java.sh order
+    image: yas-order:prod
+    pull_policy: never
     environment:
       <<: *db-env
       YAS_PUBLIC_URL: https://api.emirhanari.com/order

@@ -14,6 +14,15 @@ if echo "$CHANGED" | grep -q '^storefront/'; then
   ./prod/dc.sh build storefront-nextjs
   docker builder prune -af >/dev/null
 fi
+# Kendi derledigimiz Java servisleri: kodu veya ortak kutuphane degistiyse
+JAVA=""
+for m in order; do
+  echo "$CHANGED" | grep -qE "^($m|common-library)/|^pom.xml" && JAVA="$JAVA $m"
+done
+if [ -n "$JAVA" ]; then
+  ./prod/build-java.sh $JAVA
+  docker builder prune -af >/dev/null
+fi
 # Compose/ortam degisikliklerini uygula (degisen konteynerler yeniden olusur)
 ./prod/dc.sh up -d --remove-orphans
 # nginx sablonu baglanmis dosya; degisirse nginx'i yeniden baslat
