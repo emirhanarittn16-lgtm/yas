@@ -68,7 +68,7 @@ server {
     return 404;
   }
 
-  location ~ ^/(media|product|customer|cart|rating|order|payment|location|inventory|tax|promotion|search|sampledata)/ {
+  location ~ ^/(media|product|customer|cart|rating|order|payment|location|inventory|tax|promotion|search)/ {
     set $hedef $1;
     proxy_pass http://$hedef;
   }
