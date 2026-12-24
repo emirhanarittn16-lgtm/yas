@@ -1,0 +1,8 @@
+[Unit]
+Description=YAS otomatik yayin (origin/main)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/yas/prod/deploy.sh
