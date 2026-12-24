@@ -7,7 +7,9 @@
 ## Günlük işler (app'te, /opt/yas)
 - Compose kısaltması: `./prod/dc.sh ps`, `./prod/dc.sh logs -f product`
 - Otomatik yayın: `main`'e push → 5 dk içinde `yas-deploy.timer` çeker ve uygular.
-  Kayıt: `journalctl -u yas-deploy -n 50`. Elle: `./prod/deploy.sh`
+  Kayıt: `journalctl -u yas-deploy -n 50`. Elle: `./prod/deploy.sh`.
+  Yarıda kalan yayın 5 dk sonra kendiliğinden tekrar denenir (son başarılı: `.git/yas-deployed`).
+- Kendi derlediğimiz Java servisi: `order` → `./prod/build-java.sh order`
 - Storefront kendi imajımız (`yas-storefront:prod`); diğerleri upstream GHCR imajları.
 - Debezium bağlayıcıları: `./prod/connectors.sh`
 - Sırlar yalnız sunucuda: `/opt/yas/.env.prod` (repoda yok).
