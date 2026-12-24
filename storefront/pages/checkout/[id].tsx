@@ -262,9 +262,10 @@ const Checkout = () => {
   };
 
   const processCodPayment = async (order: Order) => {
+    // Kapida odeme: siparis createOrder ile zaten olustu; odeme teslimatta alinir.
     setIsShowSpinner(false);
-    setDisableProcessPayment(false);
-    toast.error('COD payment feature is under construction');
+    toast.success('Your order has been placed. You will pay on delivery.');
+    router.push('/my-orders'); //NOSONAR
   };
 
   const redirectToPaypal = async (order: Order) => {
