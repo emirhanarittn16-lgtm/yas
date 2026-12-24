@@ -73,7 +73,15 @@ server {
     proxy_pass http://$hedef;
   }
 
+  # Kok adres: API'nin ayakta oldugunu gosteren kisa cevap
+  location = / {
+    default_type application/json;
+    return 200 '{"service":"yas-api","status":"ok"}';
+  }
+
+  # Bilinmeyen adresler: nginx hata sayfasi yerine JSON
   location / {
-    return 404;
+    default_type application/json;
+    return 404 '{"error":"not_found"}';
   }
 }
