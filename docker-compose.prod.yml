@@ -109,7 +109,9 @@ services:
     <<: *java
     environment:
       <<: *db-env
-      YAS_PUBLIC_URL: https://api.emirhanari.com/payment
+      # PayPal donus adresleri bundan uretilir: <url>/capture ve <url>/cancel.
+      # Magazanin complete-payment sayfasina donmeli (API'ye degil).
+      YAS_PUBLIC_URL: https://shop.emirhanari.com/complete-payment
   location:
     <<: *java
     environment:
