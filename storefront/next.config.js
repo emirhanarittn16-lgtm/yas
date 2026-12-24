@@ -7,6 +7,10 @@ const nextConfig = {
       {
         hostname: 'api.yas.local',
       },
+      {
+        protocol: 'https',
+        hostname: 'api.emirhanari.com',
+      },
     ],
   },
 };

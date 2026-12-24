@@ -63,6 +63,11 @@ services:
         "spring.security.oauth2.client.provider.keycloak.issuer-uri":"https://auth.emirhanari.com/realms/Yas",
         "spring.security.oauth2.client.registration.api-client.client-secret":"${BACKOFFICE_BFF_SECRET:?}"}
   storefront-nextjs:
+    # Kendi imajimiz: next.config.js'te api.emirhanari.com resim izni var.
+    # Sunucuda derlenir: ./prod/dc.sh build storefront-nextjs
+    build: ./storefront
+    image: yas-storefront:prod
+    pull_policy: never
     restart: unless-stopped
     mem_limit: 384m
   backoffice-nextjs:
